@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird Mobile Improved</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #70c5ce;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  canvas {
+    background-color: #70c5ce;
+    display: block;
+    touch-action: manipulation;
+  }
+  #score {
+    position: absolute;
+    top: 20px;
+    font-size: 24px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 2px 2px 4px #000;
+  }
+  #startMessage {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 28px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 2px 2px 4px #000;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="score">Score: 0</div>
+<div id="startMessage">Tap Anywhere to Start</div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+// Canvas setup
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Game constants
+const birdSize = 40;
+const obstacleWidth = 60;
+const gapHeight = 180; // bigger gap for easier play
+const gravity = 0.5;
+const flySpeed = -10;
+const obstacleSpeed = 3;
+const obstacleDistance = 250; // distance between obstacles
+
+// Load bird image
+const birdImg = new Image();
+birdImg.src = 'https://i.imgur.com/jZ8d5D7.png'; // bird image online
+
+// Game variables
+let bird, obstacles, score, gameOver, gameStarted;
+
+function resetGame() {
+  bird = { x: 80, y: canvas.height/2, dy: 0 };
+  obstacles = [];
+  score = 0;
+  gameOver = false;
+  gameStarted = false;
+  document.getElementById('score').innerText = `Score: ${score}`;
+  document.getElementById('startMessage').style.display = 'block';
+}
+
+function createObstacle() {
+  const topHeight = Math.random() * (canvas.height - gapHeight - 100) + 50;
+  const bottomY = topHeight + gapHeight;
+  obstacles.push({ x: canvas.width, topHeight, bottomY, passed: false });
+}
+
+// Tap to fly
+function tap() {
+  if (!gameStarted) {
+    gameStarted = true;
+    document.getElementById('startMessage').style.display = 'none';
+  }
+  bird.dy = flySpeed;
+}
+
+document.addEventListener('mousedown', tap);
+document.addEventListener('touchstart', e => { e.preventDefault(); tap(); }, {passive: false});
+
+// Update game
+function update() {
+  if (!gameStarted) {
+    draw();
+    requestAnimationFrame(update);
+    return;
+  }
+
+  // Bird physics
+  bird.dy += gravity;
+  bird.y += bird.dy;
+
+  // Obstacles
+  for (let i = 0; i < obstacles.length; i++) {
+    obstacles[i].x -= obstacleSpeed;
+
+    // Collision detection
+    if (
+      bird.x + birdSize > obstacles[i].x &&
+      bird.x < obstacles[i].x + obstacleWidth &&
+      (bird.y < obstacles[i].topHeight || bird.y + birdSize > obstacles[i].bottomY)
+    ) {
+      gameOver = true;
+    }
+
+    // Score
+    if (!obstacles[i].passed && bird.x > obstacles[i].x + obstacleWidth) {
+      score++;
+      obstacles[i].passed = true;
+      document.getElementById('score').innerText = `Score: ${score}`;
+    }
+  }
+
+  // Remove off-screen obstacles
+  obstacles = obstacles.filter(o => o.x + obstacleWidth > 0);
+
+  // Bird out of bounds
+  if (bird.y + birdSize > canvas.height || bird.y < 0) gameOver = true;
+
+  // Create new obstacle
+  if (obstacles.length === 0 || obstacles[obstacles.length-1].x < canvas.width - obstacleDistance) {
+    createObstacle();
+  }
+
+  draw();
+
+  if (gameOver) {
+    setTimeout(resetGame, 1000);
+  }
+
+  requestAnimationFrame(update);
+}
+
+// Draw everything
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Bird
+  ctx.drawImage(birdImg, bird.x, bird.y, birdSize, birdSize);
+
+  // Obstacles
+  ctx.fillStyle = 'green';
+  obstacles.forEach(o => {
+    ctx.fillRect(o.x, 0, obstacleWidth, o.topHeight);
+    ctx.fillRect(o.x, o.bottomY, obstacleWidth, canvas.height - o.bottomY);
+  });
+}
+
+// Start
+resetGame();
+update();
+</script>
+</body>
+</html>
